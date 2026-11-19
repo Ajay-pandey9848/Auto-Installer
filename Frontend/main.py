@@ -1,0 +1,435 @@
+
+import tkinter as tk
+from tkinter import messagebox
+
+# Store selected tools
+selected_tools = []
+
+# Main application window
+root = tk.Tk()
+root.title("Auto Installer")
+root.geometry("1000x650")
+root.minsize(850, 550)
+root.configure(bg="#F4F6FC")
+
+# Colors
+NAVY = "#17243E"
+BLUE = "#3569E8"
+LIGHT = "#EEF2FF"
+WHITE = "#FFFFFF"
+GREY = "#667085"
+
+# Header
+header = tk.Frame(root, bg=NAVY, height=65)
+header.pack(fill="x")
+header.pack_propagate(False)
+
+tk.Label(
+    header,
+    text="A   AUTO INSTALLER",
+    bg=NAVY,
+    fg=WHITE,
+    font=("Arial", 18, "bold")
+).pack(side="left", padx=25, pady=15)
+
+# Main layout
+body = tk.Frame(root, bg="#F4F6FC")
+body.pack(fill="both", expand=True)
+
+# Sidebar
+sidebar = tk.Frame(body, bg=WHITE, width=210)
+sidebar.pack(side="left", fill="y")
+sidebar.pack_propagate(False)
+
+# Content area
+content = tk.Frame(body, bg=WHITE)
+content.pack(
+    side="left",
+    fill="both",
+    expand=True,
+    padx=15,
+    pady=15
+)
+
+# Available tools
+tools = [
+    "Python",
+    "Visual Studio Code",
+    "Git",
+    "Node.js"
+]
+
+# Navigation function
+def show_page(page):
+
+    # Clear previous content
+    for widget in content.winfo_children():
+        widget.destroy()
+
+    # Page heading
+    tk.Label(
+        content,
+        text=page,
+        font=("Arial", 24, "bold"),
+        bg=WHITE,
+        fg=NAVY
+    ).pack(pady=(45, 12))
+
+    # Page descriptions
+    messages = {
+        "Welcome": "Get your computer ready for coding.",
+        "System": "Check your operating system.",
+        "Tools": "Choose your development tools.",
+        "Install": "Install your selected tools.",
+        "Learn": "Learn how to submit your exercises."
+    }
+
+    tk.Label(
+        content,
+        text=messages[page],
+        font=("Arial", 13),
+        bg=WHITE,
+        fg=GREY
+    ).pack()
+
+    # WELCOME PAGE
+    if page == "Welcome":
+
+        cards = tk.Frame(content, bg=WHITE)
+        cards.pack(pady=45)
+
+        features = [
+            ("Install tools", "Set up required software."),
+            ("Course setup", "Add VS Code extensions."),
+            ("Learn to submit", "Follow a student tutorial.")
+        ]
+
+        for title, subtitle in features:
+
+            card = tk.Frame(
+                cards,
+                bg="#F0F3FA",
+                width=190,
+                height=120
+            )
+            card.pack(side="left", padx=10)
+            card.pack_propagate(False)
+
+
+
+            tk.Label(
+                card,
+                text=title,
+                bg="#F0F3FA",
+                fg=NAVY,
+                font=("Arial", 12, "bold")
+            ).pack(pady=(25, 8))
+
+            tk.Label(
+                card,
+                text=subtitle,
+                bg="#F0F3FA",
+                fg=GREY,
+                font=("Arial", 9)
+            ).pack()
+
+        tk.Button(
+            content,
+            text="Get Started",
+            bg=BLUE,
+            fg=WHITE,
+            font=("Arial", 12, "bold"),
+            command=lambda: show_page("System")
+        ).pack(pady=25)
+
+    # SYSTEM PAGE
+    elif page == "System":
+
+        tk.Label(
+            content,
+            text="Select your operating system",
+            font=("Arial", 16, "bold"),
+            bg=WHITE,
+            fg=NAVY
+        ).pack(pady=20)
+
+        system_choice = tk.StringVar(
+            value="Windows 10/11"
+        )
+
+        for system in [
+            "Windows 10/11",
+            "macOS 13 or later"
+        ]:
+            tk.Radiobutton(
+                content,
+                text=system,
+                variable=system_choice,
+                value=system,
+                bg=WHITE,
+                font=("Arial", 12)
+            ).pack(pady=8)
+
+        admin = tk.IntVar()
+        internet = tk.IntVar()
+
+        tk.Checkbutton(
+            content,
+            text="I have permission to install software",
+            variable=admin,
+            bg=WHITE
+        ).pack(pady=8)
+
+        tk.Checkbutton(
+            content,
+            text="I have a stable internet connection",
+            variable=internet,
+            bg=WHITE
+        ).pack(pady=8)
+
+        def system_continue():
+
+            if not admin.get():
+                messagebox.showwarning(
+                    "Permission required",
+                    "Please confirm that you have permission."
+                )
+                return
+
+            if not internet.get():
+                messagebox.showwarning(
+                    "Internet required",
+                    "Please confirm your internet connection."
+                )
+                return
+
+            show_page("Tools")
+
+        tk.Button(
+            content,
+            text="Continue",
+            bg=BLUE,
+            fg=WHITE,
+            font=("Arial", 12, "bold"),
+            command=system_continue
+        ).pack(pady=25)
+
+    # TOOLS PAGE
+    elif page == "Tools":
+
+        tk.Label(
+            content,
+            text="Select your development tools",
+            font=("Arial", 16, "bold"),
+            bg=WHITE,
+            fg=NAVY
+        ).pack(pady=20)
+
+        tool_vars = {}
+
+        for tool in tools:
+
+            tool_vars[tool] = tk.BooleanVar(
+                value=(tool in selected_tools)
+            )
+
+            tk.Checkbutton(
+                content,
+                text=tool,
+                variable=tool_vars[tool],
+                font=("Arial", 12),
+                bg=WHITE,
+                fg=NAVY
+            ).pack(pady=8)
+
+        def continue_to_install():
+
+            global selected_tools
+
+            selected_tools = [
+                tool for tool in tools
+                if tool_vars[tool].get()
+            ]
+
+            if not selected_tools:
+                messagebox.showwarning(
+                    "No tools selected",
+                    "Please select at least one tool."
+                )
+                return
+
+            show_page("Install")
+
+        tk.Button(
+            content,
+            text="Continue",
+            bg=BLUE,
+            fg=WHITE,
+            font=("Arial", 12, "bold"),
+            command=continue_to_install
+        ).pack(pady=25)
+
+    # INSTALL PAGE
+    elif page == "Install":
+
+        if not selected_tools:
+
+            tk.Label(
+                content,
+                text="No tools selected yet.",
+                bg=WHITE,
+                fg=GREY,
+                font=("Arial", 13)
+            ).pack(pady=30)
+
+            tk.Button(
+                content,
+                text="Go to Tools",
+                bg=BLUE,
+                fg=WHITE,
+                command=lambda: show_page("Tools")
+            ).pack(pady=15)
+
+            return
+
+        tk.Label(
+            content,
+            text="Ready to install",
+            font=("Arial", 16, "bold"),
+            bg=WHITE,
+            fg=NAVY
+        ).pack(pady=15)
+
+        tk.Label(
+            content,
+            text="Your installation dashboard",
+            font=("Arial", 12),
+            bg=WHITE,
+            fg=GREY
+        ).pack(pady=8)
+
+        for item in selected_tools:
+
+            tk.Label(
+                content,
+                text="✓  " + item,
+                font=("Arial", 12),
+                bg=WHITE,
+                fg=NAVY
+            ).pack(pady=6)
+
+        status = tk.Label(
+            content,
+            text="Status: Waiting to start",
+            font=("Arial", 12, "bold"),
+            bg=WHITE,
+            fg=BLUE
+        )
+        status.pack(pady=15)
+
+        progress = tk.DoubleVar(value=0)
+
+        progress_bar = tk.Scale(
+            content,
+            variable=progress,
+            from_=0,
+            to=100,
+            orient="horizontal",
+            length=350,
+            showvalue=True,
+            state="disabled",
+            bg=WHITE,
+            highlightthickness=0
+        )
+        progress_bar.pack(pady=8)
+
+        def start_installation(value=0):
+
+            progress.set(value)
+
+            status.config(
+                text=f"Installing... {value}%"
+            )
+
+            if value < 100:
+
+                root.after(
+                    50,
+                    lambda: start_installation(
+                        min(value + 2, 100)
+                    )
+                )
+
+            else:
+
+                status.config(
+                    text="Simulation completed! No software installed."
+                )
+
+        tk.Button(
+            content,
+            text="Start Installation",
+            bg=BLUE,
+            fg=WHITE,
+            font=("Arial", 12, "bold"),
+            command=start_installation
+        ).pack(pady=15)
+
+    # LEARN PAGE
+    elif page == "Learn":
+
+        tk.Label(
+            content,
+            text="How to use Auto Installer",
+            font=("Arial", 16, "bold"),
+            bg=WHITE,
+            fg=NAVY
+        ).pack(pady=20)
+
+        instructions = [
+            "Step 1: Check your operating system.",
+            "Step 2: Select your development tools.",
+            "Step 3: Open the Install page.",
+            "Step 4: Start the installation simulation.",
+            "Step 5: Check the progress and completion status."
+        ]
+
+        for instruction in instructions:
+
+            tk.Label(
+                content,
+                text=instruction,
+                font=("Arial", 11),
+                bg="#F0F3FA",
+                fg=NAVY,
+                width=55,
+                pady=10
+            ).pack(pady=6)
+
+# Sidebar navigation buttons
+pages = [
+    "Welcome",
+    "System",
+    "Tools",
+    "Install",
+    "Learn"
+]
+
+for page in pages:
+
+    tk.Button(
+        sidebar,
+        text=page,
+        font=("Arial", 12),
+        bg=LIGHT,
+        fg=NAVY,
+        relief="flat",
+        width=20,
+        command=lambda p=page: show_page(p)
+    ).pack(pady=12, padx=10)
+
+# Open welcome page
+show_page("Welcome")
+
+# Run application
+root.mainloop()
