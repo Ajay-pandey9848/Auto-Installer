@@ -2,6 +2,16 @@
 import tkinter as tk
 from tkinter import messagebox
 
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from Backend.installer_service import get_setup_report
+
 # Store selected tools
 selected_tools = []
 
@@ -144,6 +154,53 @@ def show_page(page):
 
     # SYSTEM PAGE
     elif page == "System":
+
+
+                # Get real system information from backend
+        report = get_setup_report()
+
+        system_info = report["system"]
+        tool_summary = report["summary"]
+
+        tk.Label(
+            content,
+            text=f"Detected OS: {system_info['display_name']}",
+            font=("Arial", 12, "bold"),
+            bg=WHITE,
+            fg=NAVY
+        ).pack(pady=8)
+
+        tk.Label(
+            content,
+            text=f"Architecture: {system_info['architecture']}",
+            font=("Arial", 11),
+            bg=WHITE,
+            fg=GREY
+        ).pack(pady=5)
+
+        tk.Label(
+            content,
+            text=f"Tools detected: {tool_summary['detected_tools']} / {tool_summary['total_tools']}",
+            font=("Arial", 12, "bold"),
+            bg=WHITE,
+            fg=BLUE
+        ).pack(pady=10)
+
+        for tool in report["tools"]:
+            if tool["installed"]:
+                status_text = f"✓ {tool['name']}: {tool['version']}"
+                status_color = "#16803C"
+            else:
+                status_text = f"✗ {tool['name']}: Not detected"
+                status_color = "#B42318"
+
+            tk.Label(
+                content,
+                text=status_text,
+                font=("Arial", 10),
+                bg=WHITE,
+                fg=status_color
+            ).pack(pady=3)
 
         tk.Label(
             content,
