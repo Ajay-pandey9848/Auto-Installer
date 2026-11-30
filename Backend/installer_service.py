@@ -208,6 +208,82 @@ def get_setup_report():
         }
     }
 
+# Software installation functionality
+
+def install_tool(name, dry_run=True):
+    package_ids = {
+        "Python": "Python.Python.3.13",
+        "Visual Studio Code": "Microsoft.VisualStudioCode",
+        "Git": "Git.Git",
+        "Node.js": "OpenJS.NodeJS.LTS",
+        "7-Zip": "7zip.7zip"
+    }
+
+    if name not in package_ids:
+        return {
+            "success": False,
+            "message": "Unsupported tool"
+        }
+
+    if platform.system() != "Windows":
+        return {
+            "success": False,
+            "message": "Installation supports Windows only"
+        }
+
+    if not shutil.which("winget"):
+        return {
+            "success": False,
+            "message": "Winget not found"
+        }
+
+    command = [
+        "winget", "install",
+        "--id", package_ids[name],
+        "--exact",
+        "--source", "winget",
+        "--accept-package-agreements",
+        "--accept-source-agreements"
+    ]
+
+    if dry_run:
+        return {
+            "success": True,
+            "message": f"Installation preview for {name}"
+        }
+    # Skip already installed software
+    tool_status = detect_tool(name)
+
+    if tool_status["installed"]:
+        return {
+            "success": True,
+            "skipped": True,
+            "message": f"{name} is already installed."
+        }
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=1800,
+            check=False
+        )
+
+        return {
+            "success": result.returncode == 0,
+            "message": (
+                f"{name} installation completed"
+                if result.returncode == 0
+                else result.stdout + result.stderr
+            )
+        }
+
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return {
+            "success": False,
+            "message": str(error)
+        }
+
 
 # ---------------------------------
 # 7. TEST BACKEND INDEPENDENTLY
