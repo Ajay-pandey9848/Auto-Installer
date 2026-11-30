@@ -10,8 +10,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from Backend.installer_service import get_setup_report
-
+from Backend.installer_service import get_setup_report, install_tool
+import threading
+import queue
+from tkinter import messagebox
 # Store selected tools
 selected_tools = []
 
@@ -399,29 +401,96 @@ def show_page(page):
             highlightthickness=0
         )
         progress_bar.pack(pady=8)
+                          
+        def start_installation():
+            if not selected_tools:
+                messagebox.showwarning(
+                    "No tools selected",
+                    "Please select at least one tool."
+                )
+                return
 
-        def start_installation(value=0):
+            if not messagebox.askyesno(
+                "Confirm Installation",
+                "Do you want to install the selected tools?"
+            ):
+                return
 
-            progress.set(value)
+            tools = list(selected_tools)
+            total = len(tools)
+            updates = queue.Queue()
 
-            status.config(
-                text=f"Installing... {value}%"
-            )
+            progress.set(0)
+            status.config(text="Starting installation...")
 
-            if value < 100:
+            def worker():
+                results = []
 
-                root.after(
-                    50,
-                    lambda: start_installation(
-                        min(value + 2, 100)
+                for index, tool in enumerate(tools):
+                    try:
+                        result = install_tool(
+                            tool,
+                            dry_run=False
+                        )
+                    except Exception as error:
+                        result = {
+                            "success": False,
+                            "message": str(error)
+                        }
+
+                    results.append(result)
+
+                    print(f"{tool}: {result['message']}")
+
+                    percentage = int(
+                        (index + 1) / total * 100
                     )
-                )
 
-            else:
+                    updates.put(
+                        (percentage, result["message"])
+                    )
 
-                status.config(
-                    text="Simulation completed! No software installed."
-                )
+                updates.put(("done", results))
+
+            def check_updates():
+                try:
+                    while True:
+                        value, message = updates.get_nowait()
+
+                        if value == "done":
+                            failed = sum(
+                                not result["success"]
+                                for result in message
+                            )
+
+                            if status.winfo_exists():
+                                status.config(
+                                    text="Installation process finished."
+                                )
+
+                            messagebox.showinfo(
+                                "Installation Results",
+                                f"Processed: {total}\n"
+                                f"Successful or skipped: {total - failed}\n"
+                                f"Failed: {failed}"
+                            )
+                            return
+
+                        if status.winfo_exists():
+                            progress.set(value)
+                            status.config(text=message)
+
+                except queue.Empty:
+                    pass
+
+                root.after(100, check_updates)
+
+            threading.Thread(
+                target=worker,
+                daemon=True
+            ).start()
+
+            root.after(100, check_updates)
 
         tk.Button(
             content,
