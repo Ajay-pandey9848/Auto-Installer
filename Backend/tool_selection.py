@@ -53,22 +53,65 @@ def supports_auto_installation(os_name=None):
     return os_name == "Windows"
 
 
-# Test compatibility
+# Validate selected tools for installation
+def validate_selection(selected_tools, os_name=None):
+
+    if os_name is None:
+        os_name = get_operating_system()
+
+    if not selected_tools:
+        return {
+            "valid": False,
+            "message": "Please select at least one tool."
+        }
+
+    for tool in selected_tools:
+
+        if tool not in TOOLS:
+            return {
+                "valid": False,
+                "message": f"Unknown tool: {tool}"
+            }
+
+        if not is_tool_compatible(tool, os_name):
+            return {
+                "valid": False,
+                "message": f"{tool} is not supported on {os_name}."
+            }
+
+    if not supports_auto_installation(os_name):
+        return {
+            "valid": False,
+            "message": "Automatic installation is currently available only on Windows."
+        }
+
+    return {
+        "valid": True,
+        "message": "Tool selection is valid."
+    }
+
+
+# Test compatibility and validation
 if __name__ == "__main__":
 
     print("Detected OS:", get_operating_system())
-    print("---------------------------")
 
+    print("\nCompatibility:")
     for tool in get_available_tools():
+        print(tool, "-", is_tool_compatible(tool))
 
-        if is_tool_compatible(tool):
-            print(tool, "- Compatible")
-        else:
-            print(tool, "- Not supported")
+    print("\nValidation tests:")
 
-    print("---------------------------")
+    tests = [
+        ("Valid selection", ["Python", "Git"], "Windows"),
+        ("Empty selection", [], "Windows"),
+        ("Unknown tool", ["Unknown"], "Windows"),
+        ("macOS selection", ["Python"], "Darwin"),
+        ("Unsupported OS", ["Git"], "Linux")
+    ]
 
-    if supports_auto_installation():
-        print("Automatic installation: Supported")
-    else:
-        print("Automatic installation: Not supported")
+    for name, selection, system in tests:
+
+        result = validate_selection(selection, system)
+
+        print(name, ":", result["message"])
