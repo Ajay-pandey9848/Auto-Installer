@@ -11,6 +11,10 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from Backend.installer_service import get_setup_report, install_tool
+from Backend.tool_selection import (
+    get_available_tools,
+    validate_selection
+)
 import threading
 import queue
 from tkinter import messagebox
@@ -63,14 +67,8 @@ content.pack(
     pady=15
 )
 
-# Available tools
-tools = [
-    "Python",
-    "Visual Studio Code",
-    "Git",
-    "Node.js"
-]
-
+# Available tools from tool configuration
+tools = get_available_tools()
 # Navigation function
 def show_page(page):
 
@@ -305,17 +303,21 @@ def show_page(page):
 
             global selected_tools
 
-            selected_tools = [
+            chosen_tools = [
                 tool for tool in tools
                 if tool_vars[tool].get()
             ]
 
-            if not selected_tools:
+            result = validate_selection(chosen_tools)
+
+            if not result["valid"]:
                 messagebox.showwarning(
-                    "No tools selected",
-                    "Please select at least one tool."
+                    "Selection Error",
+                    result["message"]
                 )
                 return
+
+            selected_tools = chosen_tools
 
             show_page("Install")
 
