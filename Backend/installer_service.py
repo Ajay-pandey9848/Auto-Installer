@@ -210,33 +210,38 @@ def get_setup_report():
 
 # Software installation functionality
 
+
 def install_tool(name, dry_run=True):
+
     package_ids = {
         "Python": "Python.Python.3.13",
         "Visual Studio Code": "Microsoft.VisualStudioCode",
         "Git": "Git.Git",
-        "Node.js": "OpenJS.NodeJS.LTS",
-        "7-Zip": "7zip.7zip"
+        "Node.js": "OpenJS.NodeJS.LTS"
     }
 
+    # Check supported software
     if name not in package_ids:
         return {
             "success": False,
             "message": "Unsupported tool"
         }
 
+    # Check operating system
     if platform.system() != "Windows":
         return {
             "success": False,
             "message": "Installation supports Windows only"
         }
 
+    # Check WinGet availability
     if not shutil.which("winget"):
         return {
             "success": False,
             "message": "Winget not found"
         }
 
+    # Prepare installation command
     command = [
         "winget", "install",
         "--id", package_ids[name],
@@ -246,11 +251,13 @@ def install_tool(name, dry_run=True):
         "--accept-source-agreements"
     ]
 
+    # Preview installation
     if dry_run:
         return {
             "success": True,
             "message": f"Installation preview for {name}"
         }
+
     # Skip already installed software
     tool_status = detect_tool(name)
 
@@ -260,29 +267,50 @@ def install_tool(name, dry_run=True):
             "skipped": True,
             "message": f"{name} is already installed."
         }
+
     try:
         result = subprocess.run(
             command,
             capture_output=True,
             text=True,
             timeout=1800,
-            check=False
+            check=False,
+            shell=False
         )
 
+        output = "\n".join(
+            part for part in (result.stdout, result.stderr)
+            if part
+        ).strip()
+
+        if result.returncode == 0:
+            return {
+                "success": True,
+                "message": f"{name} installation completed",
+                "details": output
+            }
+
         return {
-            "success": result.returncode == 0,
-            "message": (
-                f"{name} installation completed"
-                if result.returncode == 0
-                else result.stdout + result.stderr
-            )
+            "success": False,
+            "message": f"{name} installation failed",
+            "return_code": result.returncode,
+            "details": output or "No error details available"
         }
 
-    except (OSError, subprocess.TimeoutExpired) as error:
+    except subprocess.TimeoutExpired:
+        return {
+            "success": False,
+            "message": "Installation timed out after 30 minutes"
+        }
+
+    except OSError as error:
         return {
             "success": False,
             "message": str(error)
         }
+
+
+    
 
 
 # ---------------------------------
