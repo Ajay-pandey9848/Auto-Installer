@@ -10,14 +10,21 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from Backend.installer_service import get_setup_report, install_tool
+import threading
+import queue
+
+from Backend.installer_service import (
+    get_setup_report,
+    install_selected_tools,
+    install_tool
+)
+
 from Backend.tool_selection import (
     get_available_tools,
     validate_selection
 )
-import threading
-import queue
-from tkinter import messagebox
+
+
 # Store selected tools
 selected_tools = []
 
@@ -26,7 +33,7 @@ root = tk.Tk()
 root.title("Auto Installer")
 root.geometry("1000x650")
 root.minsize(850, 550)
-root.configure(bg="#F4F6FC")
+root.configure(bg="#F8F6FC")
 
 # Colors
 NAVY = "#17243E"
@@ -34,7 +41,14 @@ BLUE = "#3569E8"
 LIGHT = "#EEF2FF"
 WHITE = "#FFFFFF"
 GREY = "#667085"
-
+# Page colours
+icon_colors = {
+    "Welcome": "#2563EB",
+    "System": "#16A34A",
+    "Tools": "#EAB308",
+    "Install": "#DC2626",
+    "Project Guidelines": "#9333EA"
+}
 # Header
 header = tk.Frame(root, bg=NAVY, height=65)
 header.pack(fill="x")
@@ -53,7 +67,7 @@ body = tk.Frame(root, bg="#F4F6FC")
 body.pack(fill="both", expand=True)
 
 # Sidebar
-sidebar = tk.Frame(body, bg=WHITE, width=210)
+sidebar = tk.Frame(body, bg=LIGHT, width=210)
 sidebar.pack(side="left", fill="y")
 sidebar.pack_propagate(False)
 
@@ -76,13 +90,13 @@ def show_page(page):
     for widget in content.winfo_children():
         widget.destroy()
 
-    # Page heading
+    # Colourful page heading
     tk.Label(
         content,
         text=page,
         font=("Arial", 24, "bold"),
         bg=WHITE,
-        fg=NAVY
+        fg=icon_colors[page]
     ).pack(pady=(45, 12))
 
     # Page descriptions
@@ -91,16 +105,17 @@ def show_page(page):
         "System": "Check your operating system.",
         "Tools": "Choose your development tools.",
         "Install": "Install your selected tools.",
-        "Learn": "Learn how to submit your exercises."
+
     }
 
-    tk.Label(
-        content,
-        text=messages[page],
-        font=("Arial", 13),
-        bg=WHITE,
-        fg=GREY
-    ).pack()
+    if page != "Project Guidelines":
+            tk.Label(
+                content,
+                text=messages[page],
+                font=("Arial", 13),
+                bg=WHITE,
+                fg=NAVY
+            ).pack(pady=10)
 
     # WELCOME PAGE
     if page == "Welcome":
@@ -109,16 +124,20 @@ def show_page(page):
         cards.pack(pady=45)
 
         features = [
-            ("Install tools", "Set up required software."),
-            ("Course setup", "Add VS Code extensions."),
-            ("Learn to submit", "Follow a student tutorial.")
+            ("⬇", "Install tools", "Set up required software.",
+             "#DBEAFE", "#2563EB"),
+
+            ("🎓", "Course setup", "Add VS Code extensions.",
+             "#DCFCE7", "#16A34A"),
+
+            ("📚", "Learn to submit", "Follow a student tutorial.",
+             "#F3E8FF", "#9333EA")
         ]
 
-        for title, subtitle in features:
-
+        for icon, title, subtitle, card_bg, accent in features:
             card = tk.Frame(
                 cards,
-                bg="#F0F3FA",
+                bg=card_bg,
                 width=190,
                 height=120
             )
@@ -129,24 +148,24 @@ def show_page(page):
 
             tk.Label(
                 card,
-                text=title,
-                bg="#F0F3FA",
-                fg=NAVY,
+                text=f"{icon}  {title}",
+                bg=card_bg,
+                fg=accent,
                 font=("Arial", 12, "bold")
             ).pack(pady=(25, 8))
 
             tk.Label(
                 card,
                 text=subtitle,
-                bg="#F0F3FA",
-                fg=GREY,
+                bg=card_bg,
+                fg=accent,
                 font=("Arial", 9)
             ).pack()
 
         tk.Button(
             content,
             text="Get Started",
-            bg=BLUE,
+            bg="#16A34A",
             fg=WHITE,
             font=("Arial", 12, "bold"),
             command=lambda: show_page("System")
@@ -167,7 +186,7 @@ def show_page(page):
             text=f"Detected OS: {system_info['display_name']}",
             font=("Arial", 12, "bold"),
             bg=WHITE,
-            fg=NAVY
+            fg="#2563EB"
         ).pack(pady=8)
 
         tk.Label(
@@ -175,7 +194,7 @@ def show_page(page):
             text=f"Architecture: {system_info['architecture']}",
             font=("Arial", 11),
             bg=WHITE,
-            fg=GREY
+            fg="#9333EA"
         ).pack(pady=5)
 
         tk.Label(
@@ -183,7 +202,7 @@ def show_page(page):
             text=f"Tools detected: {tool_summary['detected_tools']} / {tool_summary['total_tools']}",
             font=("Arial", 12, "bold"),
             bg=WHITE,
-            fg=BLUE
+            fg="#D97706"
         ).pack(pady=10)
 
         for tool in report["tools"]:
@@ -202,13 +221,7 @@ def show_page(page):
                 fg=status_color
             ).pack(pady=3)
 
-        tk.Label(
-            content,
-            text="Select your operating system",
-            font=("Arial", 16, "bold"),
-            bg=WHITE,
-            fg=NAVY
-        ).pack(pady=20)
+            
 
         system_choice = tk.StringVar(
             value="Windows 10/11"
@@ -494,21 +507,26 @@ def show_page(page):
 
             root.after(100, check_updates)
 
-        tk.Button(
+            install_button = tk.Button(
             content,
             text="Start Installation",
             bg=BLUE,
             fg=WHITE,
             font=("Arial", 12, "bold"),
             command=start_installation
-        ).pack(pady=15)
+        )
 
-    # LEARN PAGE
-    elif page == "Learn":
+        install_button.pack(pady=15)
+
+
+
+    
+    # PROJECT GUIDELINES PAGE
+    elif page == "Project Guidelines":
 
         tk.Label(
             content,
-            text="How to use Auto Installer",
+            text="Follow these guidelines to use the Auto Installer correctly",
             font=("Arial", 16, "bold"),
             bg=WHITE,
             fg=NAVY
@@ -518,7 +536,7 @@ def show_page(page):
             "Step 1: Check your operating system.",
             "Step 2: Select your development tools.",
             "Step 3: Open the Install page.",
-            "Step 4: Start the installation simulation.",
+            "Step 4: Start the real software installation.",
             "Step 5: Check the progress and completion status."
         ]
 
@@ -540,21 +558,40 @@ pages = [
     "System",
     "Tools",
     "Install",
-    "Learn"
+    "Project Guidelines"
 ]
+
+
+
 
 for page in pages:
 
+    button_frame = tk.Frame(sidebar, bg=LIGHT)
+    button_frame.pack(fill="x", padx=10, pady=8)
+
+    tk.Label(
+        button_frame,
+        text="●",
+        font=("Arial", 16, "bold"),
+        fg=icon_colors[page],
+        bg=LIGHT
+    ).pack(side="left", padx=(8, 12))
+
     tk.Button(
-        sidebar,
+        button_frame,
         text=page,
-        font=("Arial", 12),
-        bg=LIGHT,
-        fg=NAVY,
+        font=("Arial", 12, "bold"),
+        bg=WHITE,
+        fg=icon_colors[page],
+        activebackground=LIGHT,
+        activeforeground=icon_colors[page],
         relief="flat",
-        width=20,
+        bd=0,
+        cursor="hand2",
+        anchor="w",
         command=lambda p=page: show_page(p)
-    ).pack(pady=12, padx=10)
+    ).pack(side="left", fill="x", expand=True, ipady=9)
+
 
 # Open welcome page
 show_page("Welcome")

@@ -9,7 +9,7 @@ import shutil
 import subprocess
 
 
-# Supported development tools
+
 TOOL_CONFIG = {
     "Python": {
         "commands": [
@@ -327,3 +327,138 @@ if __name__ == "__main__":
     print("=" * 35)
 
     print(json.dumps(report, indent=4))
+
+# ---------------------------------
+# 8. REAL SOFTWARE INSTALLATION
+# ---------------------------------
+
+WINGET_PACKAGES = {
+    "Python": "Python.Python.3.11",
+    "Visual Studio Code": "Microsoft.VisualStudioCode",
+    "Git": "Git.Git",
+    "Node.js": "OpenJS.NodeJS.LTS"
+}
+
+
+def install_tool(tool_name):
+
+    if tool_name not in WINGET_PACKAGES:
+        return {
+            "name": tool_name,
+            "success": False,
+            "status": "Unsupported tool"
+        }
+
+    # Skip software that is already installed
+    detection = detect_tool(tool_name)
+
+    if detection["installed"]:
+        return {
+            "name": tool_name,
+            "success": True,
+            "status": "Already installed - skipped"
+        }
+
+    # Windows check
+    if platform.system() != "Windows":
+        return {
+            "name": tool_name,
+            "success": False,
+            "status": "This installer currently supports Windows only"
+        }
+
+    # Check Windows Package Manager
+    if not shutil.which("winget"):
+        return {
+            "name": tool_name,
+            "success": False,
+            "status": "Winget not found. Install or enable App Installer."
+        }
+
+    package_id = WINGET_PACKAGES[tool_name]
+
+    command = [
+        "winget",
+        "install",
+        "--id", package_id,
+        "--exact",
+        "--silent",
+        "--accept-package-agreements",
+        "--accept-source-agreements"
+    ]
+
+    try:
+
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=1800,
+            check=False,
+            shell=False
+        )
+
+        if result.returncode == 0:
+            return {
+                "name": tool_name,
+                "success": True,
+                "status": "Installation command completed",
+                "details": (result.stdout or "").strip()[-1200:]
+            }
+
+        return {
+            "name": tool_name,
+            "success": False,
+            "status": "Installation failed",
+            "details": (
+                result.stderr or result.stdout or "Unknown error"
+            )[-1200:]
+        }
+
+    except subprocess.TimeoutExpired:
+        return {
+            "name": tool_name,
+            "success": False,
+            "status": "Installation timed out"
+        }
+
+    except OSError as error:
+        return {
+            "name": tool_name,
+            "success": False,
+            "status": str(error)
+        }
+
+
+# ---------------------------------
+# 9. INSTALL SELECTED SOFTWARE
+# ---------------------------------
+
+def install_selected_tools(selected_tools):
+
+    validation = validate_tool_selection(selected_tools)
+
+    if not validation["valid"]:
+        return {
+            "success": False,
+            "message": validation["message"],
+            "results": []
+        }
+
+    results = []
+
+    for tool_name in selected_tools:
+
+        result = install_tool(tool_name)
+        results.append(result)
+
+    successful = sum(
+        1 for result in results
+        if result["success"]
+    )
+
+    return {
+        "success": successful == len(results),
+        "message": f"{successful}/{len(results)} tools completed or already installed.",
+        "results": results
+    }
