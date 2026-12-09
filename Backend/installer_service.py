@@ -211,127 +211,8 @@ def get_setup_report():
 # Software installation functionality
 
 
-def install_tool(name, dry_run=True):
 
-    package_ids = {
-        "Python": "Python.Python.3.13",
-        "Visual Studio Code": "Microsoft.VisualStudioCode",
-        "Git": "Git.Git",
-        "Node.js": "OpenJS.NodeJS.LTS"
-    }
-
-    # Check supported software
-    if name not in package_ids:
-        return {
-            "success": False,
-            "message": "Unsupported tool"
-        }
-
-    # Check operating system
-    if platform.system() != "Windows":
-        return {
-            "success": False,
-            "message": "Installation supports Windows only"
-        }
-
-    # Check WinGet availability
-    if not shutil.which("winget"):
-        return {
-            "success": False,
-            "message": "Winget not found"
-        }
-
-    # Prepare installation command
-    command = [
-        "winget", "install",
-        "--id", package_ids[name],
-        "--exact",
-        "--source", "winget",
-        "--accept-package-agreements",
-        "--accept-source-agreements"
-    ]
-
-    # Preview installation
-    if dry_run:
-        return {
-            "success": True,
-            "message": f"Installation preview for {name}"
-        }
-
-    # Skip already installed software
-    tool_status = detect_tool(name)
-
-    if tool_status["installed"]:
-        return {
-            "success": True,
-            "skipped": True,
-            "message": f"{name} is already installed."
-        }
-
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=1800,
-            check=False,
-            shell=False
-        )
-
-        output = "\n".join(
-            part for part in (result.stdout, result.stderr)
-            if part
-        ).strip()
-
-        if result.returncode == 0:
-            return {
-                "success": True,
-                "message": f"{name} installation completed",
-                "details": output
-            }
-
-        return {
-            "success": False,
-            "message": f"{name} installation failed",
-            "return_code": result.returncode,
-            "details": output or "No error details available"
-        }
-
-    except subprocess.TimeoutExpired:
-        return {
-            "success": False,
-            "message": "Installation timed out after 30 minutes"
-        }
-
-    except OSError as error:
-        return {
-            "success": False,
-            "message": str(error)
-        }
-
-
-    
-
-
-# ---------------------------------
-# 7. TEST BACKEND INDEPENDENTLY
-# ---------------------------------
-
-if __name__ == "__main__":
-
-    import json
-
-    report = get_setup_report()
-
-    print("\nAUTO INSTALLER SYSTEM REPORT")
-    print("=" * 35)
-
-    print(json.dumps(report, indent=4))
-
-# ---------------------------------
-# 8. REAL SOFTWARE INSTALLATION
-# ---------------------------------
-
+# Windows installation packages
 WINGET_PACKAGES = {
     "Python": "Python.Python.3.11",
     "Visual Studio Code": "Microsoft.VisualStudioCode",
@@ -339,100 +220,173 @@ WINGET_PACKAGES = {
     "Node.js": "OpenJS.NodeJS.LTS"
 }
 
+# macOS installation packages
+BREW_PACKAGES = {
+    "Python": "python@3.11",
+    "Visual Studio Code": "visual-studio-code",
+    "Git": "git",
+    "Node.js": "node"
+}
 
-def install_tool(tool_name):
 
-    if tool_name not in WINGET_PACKAGES:
+def find_homebrew():
+    brew = shutil.which("brew")
+
+    if brew:
+        return brew
+
+    from pathlib import Path
+
+    for location in [
+        "/opt/homebrew/bin/brew",
+        "/usr/local/bin/brew"
+    ]:
+        if Path(location).is_file():
+            return location
+
+    return None
+
+
+def get_install_command(name, os_name=None):
+
+    if os_name is None:
+        os_name = platform.system()
+
+    if name not in WINGET_PACKAGES:
+        return None
+
+    if os_name == "Windows":
+        winget = shutil.which("winget")
+
+        if not winget:
+            return None
+
+        return [
+            winget,
+            "install",
+            "--id",
+            WINGET_PACKAGES[name],
+            "--exact",
+            "--source",
+            "winget",
+            "--accept-package-agreements",
+            "--accept-source-agreements"
+        ]
+
+    if os_name == "Darwin":
+        brew = find_homebrew()
+
+        if not brew:
+            return None
+
+        command = [brew, "install"]
+
+        if name == "Visual Studio Code":
+            command.append("--cask")
+
+        command.append(BREW_PACKAGES[name])
+
+        return command
+
+    return None
+
+
+def install_tool(name, dry_run=True):
+
+    def response(success, message, **extra):
         return {
-            "name": tool_name,
-            "success": False,
-            "status": "Unsupported tool"
+            "name": name,
+            "success": success,
+            "message": message,
+            "status": message,
+            **extra
         }
 
-    # Skip software that is already installed
-    detection = detect_tool(tool_name)
+    if name not in WINGET_PACKAGES:
+        return response(False, "Unsupported tool")
 
-    if detection["installed"]:
-        return {
-            "name": tool_name,
-            "success": True,
-            "status": "Already installed - skipped"
-        }
+    os_name = platform.system()
 
-    # Windows check
-    if platform.system() != "Windows":
-        return {
-            "name": tool_name,
-            "success": False,
-            "status": "This installer currently supports Windows only"
-        }
+    if os_name not in ["Windows", "Darwin"]:
+        return response(False, "Unsupported operating system")
 
-    # Check Windows Package Manager
-    if not shutil.which("winget"):
-        return {
-            "name": tool_name,
-            "success": False,
-            "status": "Winget not found. Install or enable App Installer."
-        }
+    if dry_run:
+        command = get_install_command(name)
 
-    package_id = WINGET_PACKAGES[tool_name]
-
-    command = [
-        "winget",
-        "install",
-        "--id", package_id,
-        "--exact",
-        "--silent",
-        "--accept-package-agreements",
-        "--accept-source-agreements"
-    ]
-
-    try:
-
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=1800,
-            check=False,
-            shell=False
+        return response(
+            command is not None,
+            "Installation preview" if command else
+            "Required package manager not found",
+            command=command
         )
 
-        if result.returncode == 0:
-            return {
-                "name": tool_name,
-                "success": True,
-                "status": "Installation command completed",
-                "details": (result.stdout or "").strip()[-1200:]
-            }
+    detection = detect_tool(name)
 
-        return {
-            "name": tool_name,
-            "success": False,
-            "status": "Installation failed",
-            "details": (
-                result.stderr or result.stdout or "Unknown error"
-            )[-1200:]
-        }
+    if name == "Visual Studio Code":
+        from Backend.vscode_extensions import find_vscode
+        installed = bool(find_vscode())
+    else:
+        installed = detection["installed"]
 
-    except subprocess.TimeoutExpired:
-        return {
-            "name": tool_name,
-            "success": False,
-            "status": "Installation timed out"
-        }
+    if not installed:
 
-    except OSError as error:
-        return {
-            "name": tool_name,
-            "success": False,
-            "status": str(error)
-        }
+        command = get_install_command(name)
 
+        if command is None:
+            return response(
+                False,
+                "WinGet or Homebrew is required."
+            )
 
-# ---------------------------------
-# 9. INSTALL SELECTED SOFTWARE
-# ---------------------------------
+        try:
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=1800,
+                check=False
+            )
+
+            if result.returncode != 0:
+                return response(
+                    False,
+                    f"{name} installation failed",
+                    details=result.stderr or result.stdout
+                )
+
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return response(False, str(error))
+
+    # Install Python extension with VS Code
+    if name == "Visual Studio Code":
+
+        from Backend.vscode_extensions import install_extensions
+
+        extension_result = install_extensions(dry_run=False)
+
+        if not extension_result["success"]:
+            return response(
+                False,
+                extension_result["message"]
+            )
+
+        return response(
+            True,
+            "VS Code and Python extension are ready."
+        )
+
+    if installed:
+        return response(
+            True,
+            f"{name} is already installed.",
+            skipped=True
+        )
+
+    return response(
+        True,
+        f"{name} installation command completed."
+    )
+
 
 def install_selected_tools(selected_tools):
 
@@ -447,18 +401,24 @@ def install_selected_tools(selected_tools):
 
     results = []
 
-    for tool_name in selected_tools:
-
-        result = install_tool(tool_name)
-        results.append(result)
+    for tool in selected_tools:
+        results.append(
+            install_tool(tool, dry_run=False)
+        )
 
     successful = sum(
-        1 for result in results
-        if result["success"]
+        1 for result in results if result["success"]
     )
 
     return {
         "success": successful == len(results),
-        "message": f"{successful}/{len(results)} tools completed or already installed.",
+        "message": f"{successful}/{len(results)} tools completed.",
         "results": results
     }
+
+
+if __name__ == "__main__":
+
+    import json
+
+    print(json.dumps(get_setup_report(), indent=4))
