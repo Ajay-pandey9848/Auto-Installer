@@ -50,10 +50,9 @@ def supports_auto_installation(os_name=None):
     if os_name is None:
         os_name = get_operating_system()
 
-    return os_name == "Windows"
+    return os_name in ["Windows", "Darwin"]
 
 
-# Validate selected tools for installation
 def validate_selection(selected_tools, os_name=None):
 
     if os_name is None:
@@ -82,7 +81,7 @@ def validate_selection(selected_tools, os_name=None):
     if not supports_auto_installation(os_name):
         return {
             "valid": False,
-            "message": "Automatic installation is currently available only on Windows."
+            "message": "Only Windows and macOS are supported."
         }
 
     return {
@@ -91,27 +90,20 @@ def validate_selection(selected_tools, os_name=None):
     }
 
 
-# Test compatibility and validation
 if __name__ == "__main__":
 
     print("Detected OS:", get_operating_system())
 
-    print("\nCompatibility:")
-    for tool in get_available_tools():
-        print(tool, "-", is_tool_compatible(tool))
-
-    print("\nValidation tests:")
-
     tests = [
-        ("Valid selection", ["Python", "Git"], "Windows"),
-        ("Empty selection", [], "Windows"),
-        ("Unknown tool", ["Unknown"], "Windows"),
-        ("macOS selection", ["Python"], "Darwin"),
-        ("Unsupported OS", ["Git"], "Linux")
+        ("Windows", ["Python", "Git"]),
+        ("Darwin", ["Visual Studio Code"]),
+        ("Linux", ["Python"]),
+        ("Windows", []),
+        ("Windows", ["Unknown"])
     ]
 
-    for name, selection, system in tests:
+    for system, selection in tests:
 
         result = validate_selection(selection, system)
 
-        print(name, ":", result["message"])
+        print(system, selection, result)

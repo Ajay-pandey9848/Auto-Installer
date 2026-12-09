@@ -548,7 +548,7 @@ def show_page(page):
 
             root.after(100, check_updates)
 
-            install_button = tk.Button(
+        install_button = tk.Button(
             content,
             text="Start Installation",
             bg=BLUE,
