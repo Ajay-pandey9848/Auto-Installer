@@ -21,7 +21,10 @@ from Backend.installer_service import (
 
 from Backend.tool_selection import (
     get_available_tools,
-    validate_selection
+    validate_selection,
+    get_operating_system,
+    is_tool_compatible,
+    supports_auto_installation
 )
 
 
@@ -284,7 +287,7 @@ def show_page(page):
             command=system_continue
         ).pack(pady=25)
 
-    # TOOLS PAGE
+       # TOOLS PAGE
     elif page == "Tools":
 
         tk.Label(
@@ -293,23 +296,60 @@ def show_page(page):
             font=("Arial", 16, "bold"),
             bg=WHITE,
             fg=NAVY
-        ).pack(pady=20)
+        ).pack(pady=10)
+
+        current_os = get_operating_system()
+
+        os_display = "macOS" if current_os == "Darwin" else current_os
+
+        tk.Label(
+            content,
+            text=f"Detected OS: {os_display}",
+            font=("Arial", 12, "bold"),
+            bg=WHITE,
+            fg=NAVY
+        ).pack(pady=5)
+
+        if supports_auto_installation():
+            install_message = "Automatic installation supports this OS"
+            install_color = "#16803C"
+        else:
+            install_message = "Automatic installation is not supported on this OS"
+            install_color = "#B42318"
+
+        tk.Label(
+            content,
+            text=install_message,
+            font=("Arial", 11),
+            bg=WHITE,
+            fg=install_color
+        ).pack(pady=5)
 
         tool_vars = {}
 
         for tool in tools:
 
+            compatible = is_tool_compatible(tool, current_os)
+
             tool_vars[tool] = tk.BooleanVar(
-                value=(tool in selected_tools)
+                value=(compatible and tool in selected_tools)
             )
+
+            if compatible:
+                status_text = "Compatible"
+                status_color = "#16803C"
+            else:
+                status_text = "Not supported"
+                status_color = "#B42318"
 
             tk.Checkbutton(
                 content,
-                text=tool,
+                text=f"{tool} - {status_text}",
                 variable=tool_vars[tool],
                 font=("Arial", 12),
                 bg=WHITE,
-                fg=NAVY
+                fg=status_color,
+                state="normal" if compatible else "disabled"
             ).pack(pady=8)
 
         def continue_to_install():
@@ -341,8 +381,7 @@ def show_page(page):
             fg=WHITE,
             font=("Arial", 12, "bold"),
             command=continue_to_install
-        ).pack(pady=25)
-
+        ).pack(pady=15)
     # INSTALL PAGE
     elif page == "Install":
 
@@ -418,10 +457,12 @@ def show_page(page):
         progress_bar.pack(pady=8)
                           
         def start_installation():
-            if not selected_tools:
+            result = validate_selection(selected_tools)
+
+            if not result["valid"]:
                 messagebox.showwarning(
-                    "No tools selected",
-                    "Please select at least one tool."
+                    "Installation Error",
+                    result["message"]
                 )
                 return
 
